@@ -197,9 +197,11 @@ access and policy must not vary merely because a different model was selected.
 
 ## Observability and error handling
 
-Register an `AgentListener`/`AgentMonitor` at the root and inherit it to
-subagents. Record agent name, inputs/outputs subject to redaction, tool
-invocation and result, model usage, approval/suspension, duration, and errors.
+Extend the root agent interface with `MonitoredAgent` to automatically
+register its `AgentMonitor`, then retrieve it with `agentMonitor()`. The
+monitor is inherited by subagents. Record agent name, inputs/outputs subject
+to redaction, tool invocation and result, model usage, approval/suspension,
+duration, and errors.
 Do not store secrets or full environment values in traces. Make run traces
 inspectable for debugging, with configurable retention.
 

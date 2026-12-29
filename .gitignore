@@ -28,3 +28,6 @@ replay_pid*
 
 # VS Code workspace file
 /langchain4j-agentic-coder-me.code-workspace
+
+# Reporting files
+/agent-report.html

@@ -2,6 +2,7 @@ package dev.dima.agenticcoder;
 
 import dev.langchain4j.agentic.Agent;
 import dev.langchain4j.agentic.AgenticServices;
+import dev.langchain4j.agentic.observability.HtmlReportGenerator;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.openai.OpenAiResponsesChatModel;
 import dev.langchain4j.service.V;
@@ -15,6 +16,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentInvocationTest {
 
@@ -37,6 +40,32 @@ class AgentInvocationTest {
                 .build();
 
         assertEquals("The workspace contains README.txt.", workflow.explore("list files"));
+    }
+
+    @Test
+    void rootCodingSessionProvidesAnInheritedMonitor() throws Exception {
+        MockChatModel model = MockChatModel.thatCallsTool("listFiles", Map.of())
+                .thenResponds("The workspace contains README.txt.");
+        CodebaseExplorer explorer = AgenticServices.agentBuilder(CodebaseExplorer.class)
+                .chatModel(model)
+                .tools(new WorkspaceReadTools(workspace))
+                .build();
+
+        CodingSession session = AgenticServices.supervisorBuilder(CodingSession.class)
+                .chatModel(model)
+                .subAgents(explorer)
+                .maxAgentsInvocations(8)
+                .outputKey("answer")
+                .build();
+
+        assertNotNull(session.agentMonitor());
+        assertTrue(session.agentMonitor().inheritedBySubagents());
+
+        Path report = workspace.resolve("agent-report.html");
+        HtmlReportGenerator.generateReport(session.agentMonitor(), report);
+
+        assertTrue(Files.size(report) > 0);
+        assertTrue(Files.readString(report).contains("LangChain4j Agentic System Report"));
     }
 
     @Test

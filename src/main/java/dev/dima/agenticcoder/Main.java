@@ -1,8 +1,11 @@
 package dev.dima.agenticcoder;
 
+import dev.langchain4j.agentic.observability.HtmlReportGenerator;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
@@ -23,6 +26,8 @@ public final class Main {
         System.out.println("Workspace: " + options.workspace().toRealPath());
         System.out.println("Test execution: " + (options.allowTests() ? "enabled" : "disabled"));
         System.out.println("Read-only by default. Use /edit <request> to authorize workspace edits.");
+        Path reportPath = Path.of("agent-report.html").toAbsolutePath();
+        System.out.println("Agent execution report: " + reportPath + " (updated after each request)");
         System.out.println("Type 'exit' or press Ctrl-D to quit.");
 
         try (BufferedReader input = new BufferedReader(new InputStreamReader(System.in))) {
@@ -60,6 +65,15 @@ public final class Main {
                     if (rootCause != e) {
                         System.err.println("Cause: " + rootCause.getClass().getSimpleName()
                                 + (rootCause.getMessage() == null ? "" : ": " + rootCause.getMessage()));
+                    }
+                } finally {
+                    try {
+                        String report = HtmlReportGenerator.generateReport(
+                                assistant.monitor(allowEdits), sessionId);
+                        Files.writeString(reportPath, report);
+                    } catch (IOException e) {
+                        System.err.println("Failed to write agent execution report to "
+                                + reportPath + ": " + e.getMessage());
                     }
                 }
             }

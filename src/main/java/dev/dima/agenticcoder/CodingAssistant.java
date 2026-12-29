@@ -43,25 +43,23 @@ public final class CodingAssistant {
         ChatMemoryProvider memoryProvider = memoryId ->
                 memories.computeIfAbsent(memoryId, ignored -> MessageWindowChatMemory.withMaxMessages(30));
 
-        this.readOnlyMonitor = new AgentMonitor();
         this.readOnlySession = AgenticServices.supervisorBuilder(CodingSession.class)
                 .chatModel(model)
                 .chatMemoryProvider(memoryProvider)
                 .subAgents(explorer)
                 .maxAgentsInvocations(8)
                 .outputKey("answer")
-                .listener(readOnlyMonitor)
                 .build();
+        this.readOnlyMonitor = readOnlySession.agentMonitor();
 
-        this.editingMonitor = new AgentMonitor();
         this.editingSession = AgenticServices.supervisorBuilder(CodingSession.class)
                 .chatModel(model)
                 .chatMemoryProvider(memoryProvider)
                 .subAgents(explorer, changeAgent, verifier)
                 .maxAgentsInvocations(12)
                 .outputKey("answer")
-                .listener(editingMonitor)
                 .build();
+        this.editingMonitor = editingSession.agentMonitor();
     }
 
     public String respond(String sessionId, String request, boolean allowEdits) {

@@ -1,12 +1,13 @@
 package dev.dima.agenticcoder;
 
 import dev.langchain4j.agentic.Agent;
+import dev.langchain4j.agentic.observability.MonitoredAgent;
 import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.V;
 
-public interface CodingSession {
+public interface CodingSession extends MonitoredAgent {
 
     @SystemMessage("""
             You are a helpful agentic coding assistant. Work only in the

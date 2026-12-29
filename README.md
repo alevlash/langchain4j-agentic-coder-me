@@ -37,6 +37,11 @@ desired. To authorize edits for a request, use `/edit <request>`. The read-only
 supervisor is built without edit or test tools, so an ordinary question cannot
 invoke them. The same in-memory session is used for the lifetime of the CLI
 process. Chat history and agent run state are not persisted across restarts yet.
+After each valid request, the CLI writes an execution trace report to
+`agent-report.html` in the directory where you started it. Open that file in a
+browser to inspect the root and subagent execution. The report is overwritten
+after each request and may contain prompts, responses, and tool details; treat
+it as sensitive.
 
 The verifier chooses only a fixed task (`./mvnw -q test`, `mvn -q test`,
 `./gradlew test`, or `gradle test`) based on build files in the workspace.
