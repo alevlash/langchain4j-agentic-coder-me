@@ -6,7 +6,7 @@ import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.model.openai.OpenAiResponsesChatModel;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -14,6 +14,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class CodingAssistant {
+
+    private static final int CHANGE_AGENT_MAX_TOOL_CALLING_ROUND_TRIPS = 100;
+    private static final String DEFAULT_MODEL_NAME = "gpt-6.1-terra";
 
     private final CodingSession readOnlySession;
     private final CodingSession editingSession;
@@ -32,12 +35,7 @@ public final class CodingAssistant {
                 .maxToolCallingRoundTrips(4)
                 .build();
 
-        ChangeAgent changeAgent = AgenticServices.agentBuilder(ChangeAgent.class)
-                .chatModel(model)
-                .tools(readTools, editTools)
-                .activationCondition("repository findings are available", scope -> scope.hasState("findings"))
-                .maxToolCallingRoundTrips(6)
-                .build();
+        ChangeAgent changeAgent = buildChangeAgent(model, readTools, editTools);
 
         ChangeVerifier verifier = buildVerifier(model, workspace, readTools, gitTools, allowTests);
 
@@ -92,15 +90,33 @@ public final class CodingAssistant {
         return builder.build();
     }
 
+    static ChangeAgent buildChangeAgent(
+            ChatModel model, WorkspaceReadTools readTools, WorkspaceEditTools editTools) {
+        return AgenticServices.agentBuilder(ChangeAgent.class)
+                .chatModel(model)
+                .tools(readTools, editTools)
+                .activationCondition("repository findings are available", scope -> scope.hasState("findings"))
+                .maxToolCallingRoundTrips(CHANGE_AGENT_MAX_TOOL_CALLING_ROUND_TRIPS)
+                .build();
+    }
+
+    static String configuredModelName(Map<String, String> environment) {
+        return environment.getOrDefault("OPENAI_MODEL", DEFAULT_MODEL_NAME);
+    }
+
+    static ChatModel buildModel(String apiKey, String modelName) {
+        return OpenAiResponsesChatModel.builder()
+                .apiKey(apiKey)
+                .modelName(modelName)
+                .build();
+    }
+
     private static ChatModel createModel() {
         String apiKey = System.getenv("OPENAI_API_KEY");
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("Set OPENAI_API_KEY before starting the assistant.");
         }
-        String modelName = System.getenv().getOrDefault("OPENAI_MODEL", "gpt-4o-mini");
-        return OpenAiChatModel.builder()
-                .apiKey(apiKey)
-                .modelName(modelName)
-                .build();
+        String modelName = configuredModelName(System.getenv());
+        return buildModel(apiKey, modelName);
     }
 }

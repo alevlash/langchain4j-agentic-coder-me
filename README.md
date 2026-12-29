@@ -19,9 +19,12 @@ explicitly with `--allow-tests` only for a workspace you trust.
 
 ```sh
 export OPENAI_API_KEY=...
-export OPENAI_MODEL=gpt-4o-mini # optional; defaults to gpt-4o-mini
+export OPENAI_MODEL=gpt-6.1-terra # optional; defaults to gpt-6.1-terra
 mvn compile exec:java -Dexec.args="--workspace /path/to/project"
 ```
+
+The assistant uses OpenAI's Responses API because GPT-6.1 Terra requires it
+for tool calling.
 
 To allow the verifier to run the workspace's test task:
 
