@@ -25,6 +25,7 @@ public final class Main {
         System.out.println("LangChain4j Agentic Coder");
         System.out.println("Workspace: " + options.workspace().toRealPath());
         System.out.println("Test execution: " + (options.allowTests() ? "enabled" : "disabled"));
+        System.out.println("Supervisor orchestration by default. Use /workflow <request> to select workflows.");
         System.out.println("Read-only by default. Use /edit <request> to authorize workspace edits.");
         Path reportPath = Path.of("agent-report.html").toAbsolutePath();
         System.out.println("Agent execution report: " + reportPath + " (updated after each request)");
@@ -40,25 +41,16 @@ public final class Main {
                 if (request.isBlank()) {
                     continue;
                 }
-                boolean allowEdits = request.startsWith("/edit ");
-                if (allowEdits) {
-                    request = request.substring("/edit ".length()).trim();
-                    if (request.isEmpty()) {
-                        System.err.println("Usage: /edit <request>");
-                        continue;
-                    }
-                } else if (request.equals("/edit")) {
-                    System.err.println("Usage: /edit <request>");
+                RequestCommand command;
+                try {
+                    command = RequestCommand.parse(request);
+                } catch (IllegalArgumentException e) {
+                    System.err.println(e.getMessage());
                     continue;
-                } else if (request.startsWith("/ask ")) {
-                    request = request.substring("/ask ".length()).trim();
-                    if (request.isEmpty()) {
-                        System.err.println("Usage: /ask <request>");
-                        continue;
-                    }
                 }
                 try {
-                    System.out.println(assistant.respond(sessionId, request, allowEdits));
+                    System.out.println(assistant.respond(sessionId, command.request(),
+                            command.allowEdits(), command.orchestrationMode()));
                 } catch (RuntimeException e) {
                     System.err.println("Request failed: " + e.getMessage());
                     Throwable rootCause = rootCause(e);
@@ -69,7 +61,7 @@ public final class Main {
                 } finally {
                     try {
                         String report = HtmlReportGenerator.generateReport(
-                                assistant.monitor(allowEdits), sessionId);
+                                assistant.monitor(command.allowEdits(), command.orchestrationMode()), sessionId);
                         Files.writeString(reportPath, report);
                     } catch (IOException e) {
                         System.err.println("Failed to write agent execution report to "
@@ -107,7 +99,10 @@ public final class Main {
                     Start with: mvn compile exec:java -Dexec.args="--workspace PATH"
                       --workspace PATH   Repository root (default: current directory)
                       --allow-tests      Allow Maven/Gradle tests to execute repository build code
-                      /edit <request>    In the prompt, allow workspace edit tools for this request
+                      /workflow <request>    Use the constrained LangChain4j workflow orchestration
+                      /supervisor <request>  Use the supervisor orchestration (default)
+                      /edit <request>    Allow workspace edit tools for this request
+                      /ask <request>     Explicitly use read-only tools
                       --help             Show this help
                     """;
         }

@@ -14,13 +14,20 @@ application responsibilities; an agent framework does not make arbitrary tools s
 
 ## Implemented MVP
 
-The current codebase contains a Java 21 Maven CLI with an OpenAI-backed
-LangChain4j supervisor, an in-memory per-session chat memory, repository
-exploration, guarded file creation/replacement, Git inspection, optional
-Maven/Gradle test execution, and an `AgentMonitor`. Plain prompts use a
-read-only supervisor; `/edit` selects a separately built supervisor with edit
-tools. `--allow-tests` is a separate opt-in for repository-controlled build
-execution.
+The current codebase contains a Java 21 Maven CLI with both an OpenAI-backed
+LangChain4j supervisor and a constrained workflow orchestrator, in-memory
+per-session chat memory for supervisor requests, repository exploration,
+guarded file creation/replacement, Git inspection, optional Maven/Gradle test
+execution, and `AgentMonitor` traces. The supervisor is the default;
+`/workflow` selects the workflow path and `/supervisor` selects the supervisor
+explicitly. `/edit` separately authorizes workspace edits, while
+`--allow-tests` is a separate opt-in for repository-controlled build execution.
+
+The workflow planner chooses between a read-only exploration and a bounded
+implementation sequence. Workflow stages use LangChain4j sequence, conditional,
+and loop patterns. A change runs through verification and a review/fix loop of
+at most three cycles. The orchestration structure is constrained, but planning,
+editing, verification, and review remain LLM-driven.
 
 Durable `ChatMemoryStore`/`AgenticScopeStore`, approval suspension and resume,
 streaming UI integration, MCP, and RAG remain future phases. The current CLI
@@ -97,6 +104,16 @@ results, but its invocation budget is finite. For deterministic subflows (for
 example, a required final verification step), use a sequence/loop workflow
 instead of asking the supervisor to enforce a hard invariant. Keep the LLM's
 choice of next action separate from the policy broker's decision to permit it.
+
+The CLI also offers a workflow-based path. Its planner may return only one of
+two supported plans: `EXPLORE`, or
+`EXPLORE -> CHANGE -> VERIFY -> REVIEW_LOOP`. The sequence workflow runs the
+planner and explorer first; a conditional stage runs the change agent only for
+the implementation plan. A bounded loop performs verification and review,
+invoking a review-fix agent only when actionable findings remain. The read-only
+workflow does not register edit-capable agents. `/edit` remains the edit
+authorization boundary regardless of orchestrator selection. This constrains
+the orchestration, not the LLM outputs or tool-level behavior.
 
 An illustrative API shape, to be compiled against the selected release:
 
